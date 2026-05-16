@@ -1,0 +1,1087 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Notes in the Sky</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Jost:wght@200;300;400&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+:root{--text:#e8e4d9;--muted:#6a6a82;--accent:#c9c0a8;--panel:rgba(5,7,18,0.94);}
+html,body{width:100%;height:100%;background:#05060f;color:var(--text);font-family:'Jost',sans-serif;font-weight:300;overflow:hidden;user-select:none;}
+#app{width:100vw;height:100vh;position:relative;}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;}
+
+/* MENU OVERLAY */
+#menu-overlay{position:absolute;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity 1.1s cubic-bezier(0.4,0,0.2,1);}
+#menu-overlay.fade-out{opacity:0;pointer-events:none;}
+#menu-overlay.gone{display:none;}
+.title-block{text-align:center;margin-bottom:3rem;}
+.title-block h1{font-family:'Cormorant Garamond',serif;font-weight:300;font-size:clamp(2.8rem,6vw,5.5rem);letter-spacing:0.12em;color:#f0ece0;line-height:1;margin-bottom:0.6rem;}
+.title-block p{font-size:0.68rem;letter-spacing:0.38em;text-transform:uppercase;color:var(--muted);}
+.menu-buttons{display:flex;flex-direction:column;gap:0.8rem;align-items:center;}
+.menu-btn{background:none;border:0.5px solid rgba(255,255,255,0.18);color:var(--text);font-family:'Jost',sans-serif;font-weight:200;font-size:0.78rem;letter-spacing:0.32em;text-transform:uppercase;padding:0.8rem 2.8rem;cursor:pointer;transition:background 0.3s,border-color 0.3s;min-width:210px;text-align:center;}
+.menu-btn:hover{background:rgba(255,255,255,0.05);border-color:rgba(255,255,255,0.38);}
+.menu-btn.muted{color:#2e2e46;border-color:rgba(255,255,255,0.05);cursor:default;pointer-events:none;}
+
+/* SKY UI */
+#skyui{position:absolute;inset:0;z-index:5;pointer-events:none;opacity:0;transition:opacity 0.9s ease;}
+#skyui.visible{opacity:1;}
+.top-bar{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;padding:1.3rem 2rem;pointer-events:auto;}
+.back-btn{background:none;border:none;color:var(--muted);font-family:'Jost',sans-serif;font-weight:200;font-size:0.7rem;letter-spacing:0.28em;text-transform:uppercase;cursor:pointer;transition:color 0.2s;padding:0.4rem 0;}
+.back-btn:hover{color:var(--text);}
+.mode-hint{font-size:0.62rem;letter-spacing:0.22em;text-transform:uppercase;color:var(--muted);opacity:0.5;}
+.top-right{display:flex;gap:0.8rem;align-items:center;}
+.icon-btn{background:none;border:0.5px solid rgba(255,255,255,0.13);color:var(--muted);font-family:'Jost',sans-serif;font-weight:200;font-size:0.6rem;letter-spacing:0.22em;text-transform:uppercase;padding:0.4rem 0.9rem;cursor:pointer;transition:all 0.2s;}
+.icon-btn:hover{color:var(--text);border-color:rgba(255,255,255,0.35);}
+.bottom-bar{position:absolute;bottom:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;padding:1.3rem 2rem;pointer-events:auto;flex-wrap:wrap;gap:0.8rem;}
+.mode-pills{display:flex;gap:0.4rem;}
+.pill{background:none;border:0.5px solid rgba(255,255,255,0.13);color:var(--muted);font-family:'Jost',sans-serif;font-weight:200;font-size:0.62rem;letter-spacing:0.24em;text-transform:uppercase;padding:0.45rem 1rem;cursor:pointer;transition:all 0.2s;border-radius:1px;}
+.pill:hover{border-color:rgba(255,255,255,0.32);color:var(--text);}
+.pill.active{border-color:rgba(255,255,255,0.5);color:var(--text);background:rgba(255,255,255,0.04);}
+.mood-row{display:flex;gap:0.5rem;align-items:center;}
+.mood-label{font-size:0.58rem;letter-spacing:0.24em;text-transform:uppercase;color:var(--muted);margin-right:0.3rem;}
+.mood-dot{width:13px;height:13px;border-radius:50%;cursor:pointer;border:1.5px solid transparent;transition:transform 0.2s,border-color 0.2s;}
+.mood-dot:hover{transform:scale(1.35);}
+.mood-dot.selected{border-color:rgba(255,255,255,0.75);transform:scale(1.2);}
+
+/* RECENTER */
+#recenter-btn{position:absolute;bottom:72px;right:2rem;pointer-events:auto;background:none;border:0.5px solid rgba(255,255,255,0.13);color:var(--muted);font-family:'Jost',sans-serif;font-weight:200;font-size:0.58rem;letter-spacing:0.22em;text-transform:uppercase;padding:0.4rem 0.9rem;cursor:pointer;transition:all 0.2s;}
+#recenter-btn:hover{color:var(--text);border-color:rgba(255,255,255,0.35);}
+
+/* CONSTELLATION CONTROLS */
+#const-controls{position:absolute;bottom:72px;left:50%;transform:translateX(-50%);display:none;align-items:center;gap:0.6rem;pointer-events:auto;animation:fadeUp 0.25s ease;}
+#const-controls.visible{display:flex;}
+@keyframes fadeUp{from{opacity:0;transform:translateX(-50%) translateY(8px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
+.cc-btn{background:none;border:0.5px solid rgba(255,255,255,0.18);color:var(--muted);font-family:'Jost',sans-serif;font-weight:200;font-size:0.62rem;letter-spacing:0.22em;text-transform:uppercase;padding:0.5rem 1.2rem;cursor:pointer;transition:all 0.2s;}
+.cc-btn:hover{color:var(--text);border-color:rgba(255,255,255,0.4);}
+.cc-btn.finish{border-color:rgba(200,190,160,0.5);color:var(--accent);}
+.cc-btn.finish:hover{background:rgba(200,190,160,0.07);}
+.cc-count{font-size:0.58rem;letter-spacing:0.2em;text-transform:uppercase;color:var(--muted);}
+
+/* PANELS */
+@keyframes fadeSlide{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.panel{position:absolute;z-index:20;background:var(--panel);border:0.5px solid rgba(255,255,255,0.1);padding:1.7rem;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);display:none;pointer-events:auto;animation:fadeSlide 0.2s ease;}
+.panel.visible{display:block;}
+#entry-panel{width:320px;}
+#entry-panel h3{font-family:'Cormorant Garamond',serif;font-weight:300;font-style:italic;font-size:1.1rem;color:#e8e4d9;margin-bottom:0.3rem;}
+.entry-date{font-size:0.58rem;letter-spacing:0.24em;text-transform:uppercase;color:var(--muted);margin-bottom:1rem;}
+.field-label{font-size:0.58rem;letter-spacing:0.22em;text-transform:uppercase;color:var(--muted);margin-bottom:0.3rem;margin-top:0.8rem;display:block;}
+.panel-input{width:100%;background:none;border:none;border-bottom:0.5px solid rgba(255,255,255,0.12);color:var(--text);font-family:'Jost',sans-serif;font-weight:200;font-size:0.83rem;line-height:1.75;resize:none;outline:none;padding-bottom:0.4rem;caret-color:var(--accent);}
+.panel-input::placeholder{color:rgba(255,255,255,0.18);}
+textarea.panel-input{min-height:70px;}
+#view-panel{width:300px;}
+#view-panel .vp-star-name{font-family:'Cormorant Garamond',serif;font-weight:300;font-style:italic;font-size:1.15rem;color:#e8e4d9;margin-bottom:0.2rem;}
+#view-panel .vp-date{font-size:0.58rem;letter-spacing:0.24em;text-transform:uppercase;color:var(--muted);margin-bottom:0.8rem;}
+#view-panel .vp-text{font-family:'Cormorant Garamond',serif;font-weight:300;font-style:italic;font-size:0.95rem;line-height:1.7;color:#c8c4b8;}
+#const-view-panel{width:300px;}
+#const-view-panel .cvp-name{font-family:'Cormorant Garamond',serif;font-weight:300;font-style:italic;font-size:1.15rem;color:#e8e4d9;margin-bottom:0.2rem;}
+#const-view-panel .cvp-stars{font-size:0.58rem;letter-spacing:0.2em;text-transform:uppercase;color:var(--muted);margin-bottom:0.8rem;}
+#const-view-panel .cvp-desc{font-family:'Cormorant Garamond',serif;font-weight:300;font-style:italic;font-size:0.95rem;line-height:1.7;color:#c8c4b8;}
+#const-panel{width:280px;text-align:center;}
+#const-panel p{font-size:0.6rem;letter-spacing:0.22em;text-transform:uppercase;color:var(--muted);margin-bottom:0.9rem;}
+#core-panel{width:260px;}
+#core-panel h3{font-family:'Cormorant Garamond',serif;font-weight:300;font-style:italic;font-size:1rem;color:#e8e4d9;margin-bottom:1rem;}
+.core-colors{display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:1rem;}
+.core-color-dot{width:16px;height:16px;border-radius:50%;cursor:pointer;border:1.5px solid transparent;transition:transform 0.2s,border-color 0.2s;}
+.core-color-dot:hover{transform:scale(1.3);}
+.core-color-dot.selected{border-color:rgba(255,255,255,0.7);}
+.panel-footer{display:flex;justify-content:space-between;align-items:center;margin-top:1.1rem;gap:0.5rem;}
+.panel-btn{background:none;border:0.5px solid rgba(255,255,255,0.16);color:var(--muted);font-family:'Jost',sans-serif;font-weight:200;font-size:0.62rem;letter-spacing:0.22em;text-transform:uppercase;padding:0.45rem 1rem;cursor:pointer;transition:all 0.2s;}
+.panel-btn:hover{color:var(--text);border-color:rgba(255,255,255,0.4);}
+.panel-btn.save{border-color:rgba(200,190,160,0.4);color:var(--accent);}
+.panel-btn.save:hover{background:rgba(200,190,160,0.07);}
+.panel-btn.danger{border-color:rgba(220,80,80,0.35);color:rgba(220,130,130,0.8);}
+.panel-btn.danger:hover{background:rgba(220,80,80,0.08);}
+.panel-btn.dim{color:#2e2e46;border-color:rgba(255,255,255,0.05);cursor:default;pointer-events:none;}
+
+/* DELETE WARNING */
+#delete-warning{position:absolute;z-index:25;background:rgba(5,6,15,0.96);border:0.5px solid rgba(220,80,80,0.3);padding:1.4rem 1.6rem;width:300px;backdrop-filter:blur(18px);display:none;pointer-events:auto;animation:fadeSlide 0.2s ease;}
+#delete-warning.visible{display:block;}
+#delete-warning p{font-family:'Cormorant Garamond',serif;font-style:italic;font-size:0.95rem;line-height:1.6;color:#c8b8b8;margin-bottom:1rem;}
+
+/* LOG PANEL */
+#log-panel{position:absolute;inset:0;z-index:30;background:rgba(5,6,15,0.97);display:none;flex-direction:column;pointer-events:auto;transition:opacity 0.5s ease;opacity:0;}
+#log-panel.visible{display:flex;opacity:1;}
+.log-header{padding:2rem 2.5rem 1rem;display:flex;justify-content:space-between;align-items:center;border-bottom:0.5px solid rgba(255,255,255,0.07);}
+.log-header h2{font-family:'Cormorant Garamond',serif;font-weight:300;font-size:1.8rem;color:#f0ece0;letter-spacing:0.08em;}
+.log-body{flex:1;overflow-y:auto;padding:1.5rem 2.5rem;}
+.log-section{margin-bottom:2rem;}
+.log-section-header{display:flex;align-items:center;gap:0.8rem;margin-bottom:0.8rem;cursor:pointer;}
+.log-section-header h3{font-size:0.62rem;letter-spacing:0.3em;text-transform:uppercase;color:var(--muted);}
+.log-chevron{font-size:0.6rem;color:var(--muted);transition:transform 0.2s;}
+.log-chevron.open{transform:rotate(90deg);}
+.log-items{overflow:hidden;transition:max-height 0.3s ease;}
+.log-item{padding:0.6rem 0;border-bottom:0.5px solid rgba(255,255,255,0.05);cursor:pointer;display:flex;justify-content:space-between;align-items:baseline;transition:opacity 0.2s;}
+.log-item:hover{opacity:0.7;}
+.log-item-name{font-family:'Cormorant Garamond',serif;font-style:italic;font-size:0.95rem;color:#e8e4d9;}
+.log-item-date{font-size:0.58rem;letter-spacing:0.18em;text-transform:uppercase;color:var(--muted);}
+.log-empty{font-size:0.65rem;letter-spacing:0.18em;text-transform:uppercase;color:#2e2e46;padding:0.8rem 0;}
+
+#toast{position:absolute;bottom:90px;left:50%;transform:translateX(-50%);z-index:50;background:rgba(5,6,15,0.95);border:0.5px solid rgba(255,255,255,0.1);color:var(--muted);font-size:0.62rem;letter-spacing:0.2em;text-transform:uppercase;padding:0.5rem 1.3rem;pointer-events:none;opacity:0;transition:opacity 0.4s;white-space:nowrap;}
+#toast.show{opacity:1;}
+</style>
+</head>
+<body>
+<div id="app">
+<canvas id="sky"></canvas>
+
+<!-- MENU -->
+<div id="menu-overlay">
+  <div class="title-block"><h1>Notes in the Sky</h1><p>a personal constellation journal</p></div>
+  <div class="menu-buttons">
+    <button class="menu-btn" id="open-sky-btn">Open the Sky</button>
+    <button class="menu-btn muted">Settings</button>
+  </div>
+</div>
+
+<!-- SKY UI -->
+<div id="skyui">
+  <div class="top-bar">
+    <button class="back-btn" id="back-btn">← Menu</button>
+    <span class="mode-hint" id="mode-hint">click anywhere to plant a star</span>
+    <div class="top-right">
+      <button class="icon-btn" id="log-btn">Log</button>
+    </div>
+  </div>
+  <div class="bottom-bar">
+    <div class="mode-pills">
+      <button class="pill active" data-mode="add">Add</button>
+      <button class="pill" data-mode="connect">Connect</button>
+      <button class="pill" data-mode="view">View</button>
+      <button class="pill" data-mode="delete">Delete</button>
+    </div>
+    <div class="mood-row">
+      <span class="mood-label">Mood</span>
+      <div class="mood-dot selected" data-color="#e8e4d9" style="background:#e8e4d9"></div>
+      <div class="mood-dot" data-color="#a8c4e8" style="background:#a8c4e8"></div>
+      <div class="mood-dot" data-color="#b8e8c4" style="background:#b8e8c4"></div>
+      <div class="mood-dot" data-color="#e8c4a8" style="background:#e8c4a8"></div>
+      <div class="mood-dot" data-color="#c4a8e8" style="background:#c4a8e8"></div>
+      <div class="mood-dot" data-color="#e8a8b8" style="background:#e8a8b8"></div>
+      <div class="mood-dot" data-color="#e8d8a8" style="background:#e8d8a8"></div>
+    </div>
+  </div>
+  <button id="recenter-btn">⊙ recenter</button>
+  <div id="const-controls">
+    <span class="cc-count" id="cc-count">0 stars</span>
+    <button class="cc-btn" id="discard-const">discard</button>
+    <button class="cc-btn finish" id="finish-const">finish constellation</button>
+  </div>
+</div>
+
+<!-- ENTRY PANEL -->
+<div class="panel" id="entry-panel">
+  <h3>a new star</h3>
+  <div class="entry-date" id="entry-date"></div>
+  <span class="field-label">name</span>
+  <input class="panel-input" id="entry-name" placeholder="name this star…" type="text" maxlength="40">
+  <span class="field-label">memory</span>
+  <textarea class="panel-input" id="entry-text" placeholder="what do you want to remember?" rows="3"></textarea>
+  <div class="panel-footer">
+    <button class="panel-btn" id="cancel-entry">cancel</button>
+    <button class="panel-btn save" id="save-entry">place star</button>
+  </div>
+</div>
+
+<!-- VIEW PANEL (star) -->
+<div class="panel" id="view-panel">
+  <div class="vp-star-name" id="vp-name"></div>
+  <div class="vp-date" id="vp-date"></div>
+  <div class="vp-text" id="vp-text"></div>
+  <div class="panel-footer" style="margin-top:1rem;">
+    <button class="panel-btn" id="vp-close">close</button>
+  </div>
+</div>
+
+<!-- VIEW PANEL (constellation) -->
+<div class="panel" id="const-view-panel">
+  <div class="cvp-name" id="cvp-name"></div>
+  <div class="cvp-stars" id="cvp-stars"></div>
+  <div class="cvp-desc" id="cvp-desc"></div>
+  <div class="panel-footer" style="margin-top:1rem;">
+    <button class="panel-btn" id="cvp-close">close</button>
+  </div>
+</div>
+
+<!-- CONSTELLATION NAME PANEL -->
+<div class="panel" id="const-panel">
+  <p>name this constellation</p>
+  <span class="field-label">name</span>
+  <input class="panel-input" id="const-name-input" placeholder="The Wanderer…" maxlength="32" type="text">
+  <span class="field-label">story</span>
+  <textarea class="panel-input" id="const-desc-input" placeholder="what does this constellation mean to you?" rows="3"></textarea>
+  <div class="panel-footer" style="justify-content:center;margin-top:1rem;">
+    <button class="panel-btn" id="cancel-const">skip</button>
+    <button class="panel-btn save" id="save-const">name it</button>
+  </div>
+</div>
+
+<!-- CORE PANEL -->
+<div class="panel" id="core-panel">
+  <h3>the core</h3>
+  <div class="core-colors" id="core-colors"></div>
+  <div class="panel-footer" style="flex-direction:column;align-items:stretch;gap:0.5rem;">
+    <button class="panel-btn danger" id="wipe-btn">wipe canvas</button>
+    <button class="panel-btn dim">commune with core — coming soon</button>
+    <button class="panel-btn" id="core-close">close</button>
+  </div>
+</div>
+
+<!-- DELETE WARNING -->
+<div id="delete-warning">
+  <p>This star's light will go out. Any constellations it belongs to will dissolve into the dark.</p>
+  <div class="panel-footer">
+    <button class="panel-btn" id="delete-cancel">keep it</button>
+    <button class="panel-btn danger" id="delete-confirm">let it go</button>
+  </div>
+</div>
+
+<!-- LOG PANEL -->
+<div id="log-panel">
+  <div class="log-header">
+    <h2>The Log</h2>
+    <button class="panel-btn" id="log-close">close</button>
+  </div>
+  <div class="log-body">
+    <div class="log-section">
+      <div class="log-section-header" id="log-const-header">
+        <span class="log-chevron open" id="log-const-chevron">▶</span>
+        <h3>Constellations</h3>
+      </div>
+      <div class="log-items" id="log-const-items"></div>
+    </div>
+    <div class="log-section">
+      <div class="log-section-header" id="log-star-header">
+        <span class="log-chevron open" id="log-star-chevron">▶</span>
+        <h3>Stars</h3>
+      </div>
+      <div class="log-items" id="log-star-items"></div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+</div>
+
+<script>
+// ─── CANVAS & STATE ───────────────────────────────────────────────────────────
+const canvas = document.getElementById('sky');
+const ctx = canvas.getContext('2d');
+let W, H;
+
+// Camera (world offset)
+let camX = 0, camY = 0;
+let camVX = 0, camVY = 0;
+let isDragging = false, dragStartX, dragStartY, dragCamX, dragCamY;
+let lastDragX, lastDragY, lastDragT;
+let dragMoved = false;
+
+// Stars & constellations
+let stars = [];        // {wx,wy,r,color,name,text,date,jiggle,jiggleStart,hoverScale,novaT}
+let connections = [];  // {a,b}
+let constellations = [];// {name,desc,starIds,date}
+let bgStars = [];
+let particles = [];    // supernova particles
+
+// Core
+let coreColor = '#f5e8c0';
+let coreX = 0, coreY = 0; // world coords
+
+// Mode & selection
+let mode = 'add';
+let selectedColor = '#e8e4d9';
+let pendingClick = null;
+let constChain = [];
+let pendingConst = null;
+let pendingDeleteIdx = null;
+
+// Hover state
+let mouseX = 0, mouseY = 0; // screen
+let hoveredStar = -1;
+let hoveredConst = -1; // constellation index
+let hoveredLine = null; // {a,b,constIdx}
+
+// Animation
+let T = 0;
+let inSky = false;
+
+// Log sections collapsed state
+let logConstOpen = true, logStarOpen = true;
+
+// Core colors
+const CORE_COLORS = ['#f5e8c0','#ffc8a8','#a8d0ff','#c8a8ff','#a8ffd0','#ffb8d0'];
+
+// ─── RESIZE ───────────────────────────────────────────────────────────────────
+function resize() {
+  W = canvas.width = canvas.offsetWidth;
+  H = canvas.height = canvas.offsetHeight;
+  genBgStars();
+}
+resize();
+window.addEventListener('resize', resize);
+
+function genBgStars() {
+  bgStars = [];
+  const n = Math.floor(W * H / 3500);
+  for (let i = 0; i < n; i++) {
+    bgStars.push({
+      x: Math.random()*W, y: Math.random()*H,
+      r: Math.random()*0.9+0.15,
+      baseA: Math.random()*0.18+0.04,
+      phase: Math.random()*Math.PI*2,
+      spd: Math.random()*0.4+0.15
+    });
+  }
+}
+
+// ─── COLOUR HELPERS ───────────────────────────────────────────────────────────
+function hexRgb(hex) {
+  return [parseInt(hex.slice(1,3),16),parseInt(hex.slice(3,5),16),parseInt(hex.slice(5,7),16)];
+}
+function rgba(hex,a) {
+  const [r,g,b]=hexRgb(hex); return `rgba(${r},${g},${b},${a})`;
+}
+function lerpColor(c1,c2,t) {
+  const [r1,g1,b1]=hexRgb(c1),[r2,g2,b2]=hexRgb(c2);
+  return `rgb(${Math.round(r1+(r2-r1)*t)},${Math.round(g1+(g2-g1)*t)},${Math.round(b1+(b2-b1)*t)})`;
+}
+
+// ─── WORLD ↔ SCREEN ───────────────────────────────────────────────────────────
+function w2s(wx,wy) { return [wx-camX+W/2, wy-camY+H/2]; }
+function s2w(sx,sy) { return [sx+camX-W/2, sy+camY-H/2]; }
+
+// ─── DRAW ─────────────────────────────────────────────────────────────────────
+function drawFrame() {
+  T += 0.013;
+  camX += camVX; camY += camVY;
+  camVX *= 0.88; camVY *= 0.88;
+
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle='#05060f'; ctx.fillRect(0,0,W,H);
+
+  // Nebula
+  const neb=ctx.createRadialGradient(W*.38,H*.3,0,W*.38,H*.3,W*.7);
+  neb.addColorStop(0,'rgba(10,14,42,0.6)');
+  neb.addColorStop(0.6,'rgba(7,9,24,0.3)');
+  neb.addColorStop(1,'rgba(5,6,15,0)');
+  ctx.fillStyle=neb; ctx.fillRect(0,0,W,H);
+
+  // BG stars (fixed to screen, parallax feel)
+  bgStars.forEach(s=>{
+    const a=s.baseA+Math.sin(T*s.spd+s.phase)*0.05;
+    ctx.beginPath(); ctx.arc(s.x,s.y,s.r,0,Math.PI*2);
+    ctx.fillStyle=`rgba(220,215,200,${Math.max(0,a)})`; ctx.fill();
+  });
+
+  if (!inSky) return;
+
+  // Core (galaxy centre)
+  drawCore();
+
+  // Saved connections
+  connections.forEach(c=>drawConnection(c.a,c.b,false));
+
+  // In-progress chain
+  for(let i=0;i<constChain.length-1;i++) drawConnection(constChain[i],constChain[i+1],true);
+
+  // Constellation glow when hovered
+  if (hoveredConst >= 0 && hoveredConst < constellations.length) {
+    const co = constellations[hoveredConst];
+    // draw each connection in this constellation with extra glow
+    for(let i=0;i<co.starIds.length-1;i++){
+      const a=co.starIds[i], b=co.starIds[i+1];
+      if(stars[a]&&stars[b]) drawConnectionGlow(a,b);
+    }
+    // also draw any connections not in sequence
+    connections.forEach(c=>{
+      if(co.starIds.includes(c.a)&&co.starIds.includes(c.b)) drawConnectionGlow(c.a,c.b);
+    });
+  }
+
+  // Constellation labels
+  constellations.forEach((c,ci)=>{
+    if(!c.name||!c.starIds.length) return;
+    let cx=0,cy=0,n=0;
+    c.starIds.forEach(id=>{ if(stars[id]){const[sx,sy]=w2s(stars[id].wx,stars[id].wy);cx+=sx;cy+=sy;n++;} });
+    if(!n) return;
+    const glowing = hoveredConst===ci;
+    ctx.save();
+    ctx.font='200 11px "Jost"';
+    ctx.fillStyle=glowing?'rgba(255,248,230,0.65)':'rgba(200,192,168,0.28)';
+    ctx.textAlign='center';
+    ctx.letterSpacing='0.28em';
+    ctx.fillText(c.name.toUpperCase(),cx/n,cy/n-28);
+    ctx.restore();
+  });
+
+  // Particles (supernova)
+  particles=particles.filter(p=>p.life>0);
+  particles.forEach(p=>{
+    p.x+=p.vx; p.y+=p.vy; p.life-=p.decay;
+    p.vx*=0.97; p.vy*=0.97;
+    const a=Math.max(0,p.life);
+    ctx.beginPath(); ctx.arc(p.x,p.y,p.r*a,0,Math.PI*2);
+    ctx.fillStyle=rgba(p.color,a*0.9); ctx.fill();
+  });
+
+  // Stars
+  const now = performance.now()/1000;
+  stars.forEach((s,i)=>{
+    if(s.novaT !== undefined && s.novaT >= 0) { drawNova(s,i,now); return; }
+    const [sx,sy]=w2s(s.wx,s.wy);
+    const inChain=constChain.includes(i);
+    const isHov=hoveredStar===i;
+    const inHovConst=hoveredConst>=0&&constellations[hoveredConst]&&constellations[hoveredConst].starIds.includes(i);
+
+    // Hover scale/jiggle
+    if(isHov&&mode==='view') s.hoverScale=Math.min((s.hoverScale||1)+0.06,1.35);
+    else s.hoverScale=Math.max((s.hoverScale||1)-0.04,1);
+
+    let jx=0,jy=0;
+    if(s.jiggle>0){
+      const age=now-s.jiggleStart, decay=Math.max(0,1-age/0.55);
+      const amp=2.2*decay;
+      jx=Math.sin(age*50)*amp; jy=Math.cos(age*57)*amp;
+      if(decay<=0)s.jiggle=0;
+    }
+    // Subtle jiggle near cursor in view mode
+    if(mode==='view'&&!inChain){
+      const dx=sx-mouseX, dy=sy-mouseY, dist=Math.hypot(dx,dy);
+      if(dist<60&&dist>0){
+        const push=(60-dist)/60*0.8;
+        jx+=Math.sin(T*8+i)*push; jy+=Math.cos(T*7+i*1.3)*push;
+      }
+    }
+
+    const scale=s.hoverScale||1;
+    const r=s.r*scale;
+    const cx=sx+jx, cy=sy+jy;
+
+    // Glow
+    const glowBoost = (isHov&&mode==='view')?2.5:(inChain?2.2:(inHovConst?2.8:1));
+    const glowR=r*(6+glowBoost);
+    const baseAlpha=inHovConst?0.45:(isHov&&mode==='view'?0.3:0.18);
+    const glow=ctx.createRadialGradient(cx,cy,0,cx,cy,glowR);
+    glow.addColorStop(0,rgba(s.color,baseAlpha*glowBoost*0.6));
+    glow.addColorStop(0.4,rgba(s.color,baseAlpha*0.3));
+    glow.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.beginPath(); ctx.arc(cx,cy,glowR,0,Math.PI*2);
+    ctx.fillStyle=glow; ctx.fill();
+
+    if(mode==='delete'){
+      ctx.beginPath(); ctx.arc(cx,cy,r+5,0,Math.PI*2);
+      ctx.strokeStyle='rgba(220,80,80,0.22)'; ctx.lineWidth=0.8; ctx.stroke();
+    }
+
+    ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2);
+    ctx.fillStyle=inChain?'#ffffff':s.color; ctx.fill();
+
+    if(inChain){
+      ctx.beginPath(); ctx.arc(cx,cy,r+5,0,Math.PI*2);
+      ctx.strokeStyle=constChain[0]===i?'rgba(255,255,200,0.7)':'rgba(255,255,255,0.3)';
+      ctx.lineWidth=0.7; ctx.stroke();
+      if(constChain.length>1){
+        const ord=constChain.indexOf(i)+1;
+        ctx.font='200 9px "Jost"'; ctx.fillStyle='rgba(255,255,255,0.55)';
+        ctx.textAlign='center'; ctx.fillText(ord,cx,cy-r-7);
+      }
+    }
+  });
+}
+
+function drawConnection(ai,bi,inProgress){
+  const sa=stars[ai], sb=stars[bi];
+  if(!sa||!sb) return;
+  const [ax,ay]=w2s(sa.wx,sa.wy), [bx,by]=w2s(sb.wx,sb.wy);
+  const g=ctx.createLinearGradient(ax,ay,bx,by);
+  const alpha=inProgress?0.65:0.32;
+  g.addColorStop(0,rgba(sa.color,alpha));
+  g.addColorStop(1,rgba(sb.color,alpha));
+  ctx.beginPath(); ctx.moveTo(ax,ay); ctx.lineTo(bx,by);
+  ctx.strokeStyle=g; ctx.lineWidth=inProgress?1.1:0.85;
+  ctx.setLineDash([2,7]); ctx.stroke(); ctx.setLineDash([]);
+}
+
+function drawConnectionGlow(ai,bi){
+  const sa=stars[ai], sb=stars[bi];
+  if(!sa||!sb) return;
+  const [ax,ay]=w2s(sa.wx,sa.wy), [bx,by]=w2s(sb.wx,sb.wy);
+  // Multi-pass glow
+  for(let pass=0;pass<3;pass++){
+    const w=[8,3.5,1.2][pass], a=[0.06,0.15,0.5][pass];
+    const g=ctx.createLinearGradient(ax,ay,bx,by);
+    g.addColorStop(0,rgba(sa.color,a)); g.addColorStop(1,rgba(sb.color,a));
+    ctx.beginPath(); ctx.moveTo(ax,ay); ctx.lineTo(bx,by);
+    ctx.strokeStyle=g; ctx.lineWidth=w;
+    ctx.setLineDash([]); ctx.stroke();
+  }
+  ctx.setLineDash([2,7]);
+  const g2=ctx.createLinearGradient(ax,ay,bx,by);
+  g2.addColorStop(0,rgba(sa.color,0.9)); g2.addColorStop(1,rgba(sb.color,0.9));
+  ctx.beginPath(); ctx.moveTo(ax,ay); ctx.lineTo(bx,by);
+  ctx.strokeStyle=g2; ctx.lineWidth=1.2; ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+function drawCore(){
+  const [sx,sy]=w2s(coreX,coreY);
+  const [cr,cg,cb]=hexRgb(coreColor);
+
+  // Einstein ring
+  const t=T*0.4;
+  for(let ring=0;ring<3;ring++){
+    const ringR=55+ring*18+Math.sin(T*0.3+ring)*3;
+    const ringA=[0.12,0.07,0.04][ring];
+    const ringW=[2.5,1.5,0.8][ring];
+    ctx.beginPath();
+    ctx.arc(sx,sy,ringR,0,Math.PI*2);
+    ctx.strokeStyle=`rgba(${cr},${cg},${cb},${ringA})`;
+    ctx.lineWidth=ringW; ctx.stroke();
+    // Bright arc segment rotating
+    ctx.beginPath();
+    ctx.arc(sx,sy,ringR,t+ring*1.1,t+ring*1.1+1.2);
+    ctx.strokeStyle=`rgba(${cr},${cg},${cb},${0.6-ring*0.15})`;
+    ctx.lineWidth=ringW+1; ctx.stroke();
+  }
+
+  // Lens distortion aura
+  const lensGrad=ctx.createRadialGradient(sx,sy,0,sx,sy,80);
+  lensGrad.addColorStop(0,`rgba(${cr},${cg},${cb},0.15)`);
+  lensGrad.addColorStop(0.4,`rgba(${cr},${cg},${cb},0.06)`);
+  lensGrad.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.beginPath(); ctx.arc(sx,sy,80,0,Math.PI*2);
+  ctx.fillStyle=lensGrad; ctx.fill();
+
+  // Core star itself
+  const coreGrad=ctx.createRadialGradient(sx,sy,0,sx,sy,20);
+  coreGrad.addColorStop(0,`rgba(255,255,255,0.95)`);
+  coreGrad.addColorStop(0.15,`rgba(${cr},${cg},${cb},0.9)`);
+  coreGrad.addColorStop(0.5,`rgba(${cr},${cg},${cb},0.4)`);
+  coreGrad.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.beginPath(); ctx.arc(sx,sy,20,0,Math.PI*2);
+  ctx.fillStyle=coreGrad; ctx.fill();
+
+  // Lens cursor distortion effect
+  const dx=mouseX-sx, dy=mouseY-sy, dist=Math.hypot(dx,dy);
+  if(dist<120&&dist>5&&mode!=='add'){
+    // Draw a subtle "stretched" indicator near cursor pointing toward core
+    const lensStr=Math.max(0,(120-dist)/120);
+    ctx.save();
+    ctx.translate(mouseX,mouseY);
+    const angle=Math.atan2(dy,dx);
+    ctx.rotate(angle);
+    ctx.scale(1+lensStr*0.8,1-lensStr*0.3);
+    ctx.beginPath();
+    ctx.arc(0,0,4,0,Math.PI*2);
+    ctx.fillStyle=`rgba(${cr},${cg},${cb},${lensStr*0.5})`;
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+function drawNova(s,i,now){
+  const elapsed=now-s.novaT;
+  const [sx,sy]=w2s(s.wx,s.wy);
+  if(elapsed<0.6){
+    const prog=elapsed/0.6;
+    const shakeAmp=(0.6-elapsed)*6;
+    const jx=Math.sin(elapsed*60)*shakeAmp, jy=Math.cos(elapsed*55)*shakeAmp;
+    // Shaking star
+    const r=s.r*(1+prog*2);
+    const glow=ctx.createRadialGradient(sx+jx,sy+jy,0,sx+jx,sy+jy,r*8);
+    glow.addColorStop(0,rgba(s.color,0.7*(1-prog)));
+    glow.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.beginPath(); ctx.arc(sx+jx,sy+jy,r*8,0,Math.PI*2);
+    ctx.fillStyle=glow; ctx.fill();
+    ctx.beginPath(); ctx.arc(sx+jx,sy+jy,r,0,Math.PI*2);
+    ctx.fillStyle=s.color; ctx.fill();
+  } else if(elapsed<0.65){
+    // Flash
+    const flash=ctx.createRadialGradient(sx,sy,0,sx,sy,40);
+    flash.addColorStop(0,rgba(s.color,0.9));
+    flash.addColorStop(0.3,'rgba(255,255,255,0.4)');
+    flash.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.beginPath(); ctx.arc(sx,sy,40,0,Math.PI*2);
+    ctx.fillStyle=flash; ctx.fill();
+  } else if(elapsed<0.7){
+    // Spawn particles
+    if(!s.novaBurst){
+      s.novaBurst=true;
+      for(let p=0;p<28;p++){
+        const ang=Math.random()*Math.PI*2;
+        const spd=Math.random()*3+0.8;
+        particles.push({
+          x:sx, y:sy,
+          vx:Math.cos(ang)*spd, vy:Math.sin(ang)*spd,
+          r:Math.random()*2.5+0.8,
+          color:s.color,
+          life:1, decay:Math.random()*0.025+0.015
+        });
+      }
+    }
+  } else {
+    // Done — actually remove the star
+    stars.splice(i,1);
+    // remap connections & constellations
+    connections=connections.filter(c=>c.a!==i&&c.b!==i)
+      .map(c=>({a:c.a>i?c.a-1:c.a,b:c.b>i?c.b-1:c.b}));
+    constellations=constellations.map(c=>({...c,starIds:c.starIds.filter(id=>id!==i).map(id=>id>i?id-1:id)}))
+      .filter(c=>c.starIds.length>0);
+    constChain=constChain.filter(id=>id!==i).map(id=>id>i?id-1:id);
+  }
+}
+
+// ─── MAIN LOOP ────────────────────────────────────────────────────────────────
+(function loop(){ drawFrame(); requestAnimationFrame(loop); })();
+
+// ─── UI REFS ─────────────────────────────────────────────────────────────────
+const menuOverlay=document.getElementById('menu-overlay');
+const skyui=document.getElementById('skyui');
+const entryPanel=document.getElementById('entry-panel');
+const viewPanel=document.getElementById('view-panel');
+const constViewPanel=document.getElementById('const-view-panel');
+const constPanel=document.getElementById('const-panel');
+const corePanel=document.getElementById('core-panel');
+const deleteWarning=document.getElementById('delete-warning');
+const logPanel=document.getElementById('log-panel');
+const constControls=document.getElementById('const-controls');
+const toastEl=document.getElementById('toast');
+const modeHint=document.getElementById('mode-hint');
+
+// Core color picker setup
+const coreColorsEl=document.getElementById('core-colors');
+CORE_COLORS.forEach(c=>{
+  const d=document.createElement('div');
+  d.className='core-color-dot'+(c===coreColor?' selected':'');
+  d.style.background=c; d.dataset.color=c;
+  d.addEventListener('click',()=>{
+    coreColor=c;
+    document.querySelectorAll('.core-color-dot').forEach(x=>x.classList.remove('selected'));
+    d.classList.add('selected');
+  });
+  coreColorsEl.appendChild(d);
+});
+
+// ─── OPEN SKY ─────────────────────────────────────────────────────────────────
+document.getElementById('open-sky-btn').addEventListener('click',()=>{
+  menuOverlay.classList.add('fade-out');
+  setTimeout(()=>{
+    menuOverlay.classList.add('gone');
+    inSky=true;
+    skyui.classList.add('visible');
+  },1100);
+});
+
+// ─── BACK ─────────────────────────────────────────────────────────────────────
+document.getElementById('back-btn').addEventListener('click',()=>{
+  inSky=false;
+  skyui.classList.remove('visible');
+  closeAllPanels();
+  constChain=[]; updateConstControls();
+  menuOverlay.classList.remove('gone','fade-out');
+});
+
+// ─── LOG ─────────────────────────────────────────────────────────────────────
+document.getElementById('log-btn').addEventListener('click',()=>{
+  buildLog();
+  logPanel.style.display='flex';
+  setTimeout(()=>logPanel.classList.add('visible'),10);
+});
+document.getElementById('log-close').addEventListener('click',closeLog);
+function closeLog(){
+  logPanel.classList.remove('visible');
+  setTimeout(()=>{ logPanel.style.display='none'; },500);
+}
+
+document.getElementById('log-const-header').addEventListener('click',()=>{
+  logConstOpen=!logConstOpen;
+  document.getElementById('log-const-chevron').classList.toggle('open',logConstOpen);
+  const el=document.getElementById('log-const-items');
+  el.style.maxHeight=logConstOpen?el.scrollHeight+'px':'0';
+});
+document.getElementById('log-star-header').addEventListener('click',()=>{
+  logStarOpen=!logStarOpen;
+  document.getElementById('log-star-chevron').classList.toggle('open',logStarOpen);
+  const el=document.getElementById('log-star-items');
+  el.style.maxHeight=logStarOpen?el.scrollHeight+'px':'0';
+});
+
+function buildLog(){
+  const ci=document.getElementById('log-const-items');
+  const si=document.getElementById('log-star-items');
+  ci.innerHTML=''; si.innerHTML='';
+
+  if(constellations.length===0){
+    ci.innerHTML='<div class="log-empty">no constellations yet</div>';
+  } else {
+    constellations.forEach((c,idx)=>{
+      const d=document.createElement('div');
+      d.className='log-item';
+      d.innerHTML=`<span class="log-item-name">${c.name||'unnamed'}</span><span class="log-item-date">${c.date||''}</span>`;
+      d.addEventListener('click',()=>{ closeLog(); flyToConstellation(idx); });
+      ci.appendChild(d);
+    });
+  }
+
+  if(stars.length===0){
+    si.innerHTML='<div class="log-empty">no stars yet</div>';
+  } else {
+    stars.forEach((s,idx)=>{
+      if(s.novaT!==undefined&&s.novaT>=0) return;
+      const d=document.createElement('div');
+      d.className='log-item';
+      d.innerHTML=`<span class="log-item-name">${s.name||'unnamed star'}</span><span class="log-item-date">${s.date||''}</span>`;
+      d.addEventListener('click',()=>{ closeLog(); flyToStar(idx); });
+      si.appendChild(d);
+    });
+  }
+
+  setTimeout(()=>{
+    document.getElementById('log-const-items').style.maxHeight=logConstOpen?'1000px':'0';
+    document.getElementById('log-star-items').style.maxHeight=logStarOpen?'1000px':'0';
+  },10);
+}
+
+function flyToStar(idx){
+  const s=stars[idx]; if(!s) return;
+  flyTo(s.wx,s.wy);
+}
+function flyToConstellation(idx){
+  const c=constellations[idx]; if(!c||!c.starIds.length) return;
+  let cx=0,cy=0,n=0;
+  c.starIds.forEach(id=>{ if(stars[id]){cx+=stars[id].wx;cy+=stars[id].wy;n++;} });
+  if(n) flyTo(cx/n,cy/n);
+}
+function flyTo(wx,wy){
+  // Animated momentum fly
+  const tx=wx, ty=wy;
+  let steps=0;
+  function tick(){
+    const dx=tx-camX, dy=ty-camY;
+    const dist=Math.hypot(dx,dy);
+    if(dist<2||steps>200){ camX=tx; camY=ty; camVX=0; camVY=0; return; }
+    const spd=Math.min(dist*0.1,40);
+    camVX=(dx/dist)*spd; camVY=(dy/dist)*spd;
+    steps++;
+    requestAnimationFrame(tick);
+  }
+  tick();
+}
+
+// ─── RECENTER ─────────────────────────────────────────────────────────────────
+document.getElementById('recenter-btn').addEventListener('click',()=>flyTo(coreX,coreY));
+
+// ─── MODES ───────────────────────────────────────────────────────────────────
+document.querySelectorAll('.pill').forEach(p=>{
+  p.addEventListener('click',()=>{
+    document.querySelectorAll('.pill').forEach(x=>x.classList.remove('active'));
+    p.classList.add('active'); mode=p.dataset.mode;
+    closeAllPanels(); constChain=[]; updateConstControls();
+    const hints={add:'click anywhere to plant a star',connect:'click stars in order to form a constellation',view:'hover a star or line to explore',delete:'click a star to remove it'};
+    modeHint.textContent=hints[mode];
+  });
+});
+
+// ─── MOOD ────────────────────────────────────────────────────────────────────
+document.querySelectorAll('.mood-dot').forEach(d=>{
+  d.addEventListener('click',()=>{
+    document.querySelectorAll('.mood-dot').forEach(x=>x.classList.remove('selected'));
+    d.classList.add('selected'); selectedColor=d.dataset.color;
+  });
+});
+
+// ─── CONSTELLATION CONTROLS ───────────────────────────────────────────────────
+function updateConstControls(){
+  if(mode==='connect'&&constChain.length>0){
+    constControls.classList.add('visible');
+    document.getElementById('cc-count').textContent=`${constChain.length} star${constChain.length!==1?'s':''}`;
+  } else { constControls.classList.remove('visible'); }
+}
+document.getElementById('discard-const').addEventListener('click',()=>{ constChain=[]; updateConstControls(); showToast('discarded'); });
+document.getElementById('finish-const').addEventListener('click',()=>{
+  if(constChain.length<2){ showToast('select at least 2 stars'); return; }
+  for(let i=0;i<constChain.length-1;i++){
+    const a=constChain[i],b=constChain[i+1];
+    if(!connections.some(c=>(c.a===a&&c.b===b)||(c.a===b&&c.b===a))) connections.push({a,b});
+  }
+  pendingConst={starIds:[...constChain]};
+  constChain=[]; updateConstControls(); openConstPanel();
+});
+
+// ─── CANVAS MOUSE EVENTS ─────────────────────────────────────────────────────
+canvas.addEventListener('mousedown',e=>{
+  if(!inSky) return;
+  dragStartX=e.clientX; dragStartY=e.clientY;
+  dragCamX=camX; dragCamY=camY;
+  lastDragX=e.clientX; lastDragY=e.clientY; lastDragT=performance.now();
+  isDragging=true; dragMoved=false;
+  camVX=0; camVY=0;
+});
+
+canvas.addEventListener('mousemove',e=>{
+  mouseX=e.clientX; mouseY=e.clientY;
+  if(isDragging){
+    const dx=e.clientX-dragStartX, dy=e.clientY-dragStartY;
+    if(Math.hypot(dx,dy)>4) dragMoved=true;
+    camX=dragCamX-dx; camY=dragCamY-dy;
+    const dt=Math.max(1,performance.now()-lastDragT);
+    camVX=(e.clientX-lastDragX)/dt*16;
+    camVY=(e.clientY-lastDragY)/dt*16;
+    lastDragX=e.clientX; lastDragY=e.clientY; lastDragT=performance.now();
+    return;
+  }
+  if(!inSky||mode!=='view') return;
+  updateHover(e.clientX,e.clientY);
+});
+
+canvas.addEventListener('mouseup',e=>{
+  if(!isDragging) return;
+  isDragging=false;
+  if(!dragMoved){ camVX=0; camVY=0; handleClick(e); }
+});
+canvas.addEventListener('mouseleave',()=>{ isDragging=false; hoveredStar=-1; hoveredConst=-1; });
+
+function updateHover(mx,my){
+  const prev=hoveredStar, prevC=hoveredConst;
+  hoveredStar=-1; hoveredConst=-1; hoveredLine=null;
+
+  for(let i=stars.length-1;i>=0;i--){
+    if(stars[i].novaT!==undefined&&stars[i].novaT>=0) continue;
+    const [sx,sy]=w2s(stars[i].wx,stars[i].wy);
+    if(Math.hypot(sx-mx,sy-my)<14){ hoveredStar=i; break; }
+  }
+
+  if(hoveredStar===-1){
+    // Check constellation lines
+    for(let ci=0;ci<constellations.length;ci++){
+      const co=constellations[ci];
+      for(let i=0;i<co.starIds.length-1;i++){
+        const a=co.starIds[i],b=co.starIds[i+1];
+        if(!stars[a]||!stars[b]) continue;
+        const [ax,ay]=w2s(stars[a].wx,stars[a].wy),[bx,by]=w2s(stars[b].wx,stars[b].wy);
+        if(distToSegment(mx,my,ax,ay,bx,by)<12){ hoveredConst=ci; break; }
+      }
+      // also check stored connections
+      if(hoveredConst===ci) break;
+    }
+    if(hoveredConst===-1){
+      // check all connections
+      connections.forEach(c=>{
+        const sa=stars[c.a],sb=stars[c.b];
+        if(!sa||!sb) return;
+        const [ax,ay]=w2s(sa.wx,sa.wy),[bx,by]=w2s(sb.wx,sb.wy);
+        if(distToSegment(mx,my,ax,ay,bx,by)<12){
+          // find which constellation owns this connection
+          const ci=constellations.findIndex(co=>co.starIds.includes(c.a)&&co.starIds.includes(c.b));
+          if(ci>=0) hoveredConst=ci;
+        }
+      });
+    }
+  }
+
+  // Show/hide constellation view panel
+  if(hoveredConst>=0&&hoveredConst!==prevC&&hoveredStar===-1){
+    openConstViewPanel(hoveredConst,mx,my);
+  } else if(hoveredConst===-1&&prevC>=0&&hoveredStar===-1){
+    constViewPanel.classList.remove('visible'); constViewPanel.style.display='none';
+  }
+}
+
+function distToSegment(px,py,ax,ay,bx,by){
+  const dx=bx-ax,dy=by-ay,len2=dx*dx+dy*dy;
+  if(len2===0) return Math.hypot(px-ax,py-ay);
+  const t=Math.max(0,Math.min(1,((px-ax)*dx+(py-ay)*dy)/len2));
+  return Math.hypot(px-(ax+t*dx),py-(ay+t*dy));
+}
+
+function handleClick(e){
+  if(!inSky) return;
+  if(entryPanel.classList.contains('visible')) return;
+  if(constPanel.classList.contains('visible')) return;
+  if(deleteWarning.classList.contains('visible')) return;
+
+  const mx=e.clientX, my=e.clientY;
+  const [wx,wy]=s2w(mx,my);
+
+  // Core click?
+  const [csx,csy]=w2s(coreX,coreY);
+  if(Math.hypot(mx-csx,my-csy)<28&&mode!=='add'){
+    openCorePanel(); return;
+  }
+
+  if(mode==='add'){
+    if(Math.hypot(mx-csx,my-csy)<35) return; // too close to core
+    if(getStarAt(mx,my)!==-1) return;
+    pendingClick={wx,wy,sx:mx,sy:my}; openEntryPanel(mx,my);
+  }
+  if(mode==='connect'){
+    const hit=getStarAt(mx,my); if(hit===-1) return;
+    triggerJiggle(hit);
+    if(constChain.includes(hit)){
+      if(constChain[constChain.length-1]===hit) constChain.pop();
+      else showToast('tap last selected star to undo');
+    } else { constChain.push(hit); }
+    updateConstControls();
+  }
+  if(mode==='view'){
+    const hit=getStarAt(mx,my);
+    if(hit!==-1) openViewPanel(hit,mx,my);
+    else { viewPanel.classList.remove('visible'); viewPanel.style.display='none'; }
+  }
+  if(mode==='delete'){
+    const hit=getStarAt(mx,my); if(hit===-1) return;
+    pendingDeleteIdx=hit;
+    const [sx,sy]=w2s(stars[hit].wx,stars[hit].wy);
+    const pw=300;
+    deleteWarning.style.left=Math.min(Math.max(sx-pw/2,10),W-pw-10)+'px';
+    deleteWarning.style.top=Math.min(Math.max(sy-120,10),H-200)+'px';
+    deleteWarning.style.display='block'; deleteWarning.classList.add('visible');
+  }
+}
+
+function getStarAt(mx,my){
+  for(let i=stars.length-1;i>=0;i--){
+    if(stars[i].novaT!==undefined&&stars[i].novaT>=0) continue;
+    const [sx,sy]=w2s(stars[i].wx,stars[i].wy);
+    if(Math.hypot(sx-mx,sy-my)<14) return i;
+  }
+  return -1;
+}
+
+function triggerJiggle(idx){
+  if(!stars[idx]) return;
+  stars[idx].jiggle=1; stars[idx].jiggleStart=performance.now()/1000;
+}
+
+// ─── DELETE ───────────────────────────────────────────────────────────────────
+document.getElementById('delete-cancel').addEventListener('click',()=>{
+  deleteWarning.classList.remove('visible'); deleteWarning.style.display='none'; pendingDeleteIdx=null;
+});
+document.getElementById('delete-confirm').addEventListener('click',()=>{
+  deleteWarning.classList.remove('visible'); deleteWarning.style.display='none';
+  if(pendingDeleteIdx===null) return;
+  const idx=pendingDeleteIdx; pendingDeleteIdx=null;
+  // Remove from constellations now, star will be spliced after nova
+  constellations=constellations.map(c=>({...c,starIds:c.starIds.filter(id=>id!==idx).map(id=>id>idx?id-1:id)})).filter(c=>c.starIds.length>0);
+  connections=connections.filter(c=>c.a!==idx&&c.b!==idx).map(c=>({a:c.a>idx?c.a-1:c.a,b:c.b>idx?c.b-1:c.b}));
+  constChain=constChain.filter(id=>id!==idx).map(id=>id>idx?id-1:id);
+  stars[idx].novaT=performance.now()/1000; stars[idx].novaBurst=false;
+  showToast('a star fades');
+});
+
+// ─── WIPE ─────────────────────────────────────────────────────────────────────
+document.getElementById('wipe-btn').addEventListener('click',()=>{
+  corePanel.classList.remove('visible'); corePanel.style.display='none';
+  stars=[]; connections=[]; constellations=[]; constChain=[]; particles=[];
+  updateConstControls(); showToast('the sky is clear');
+});
+
+// ─── ENTRY PANEL ─────────────────────────────────────────────────────────────
+function openEntryPanel(sx,sy){
+  const pw=320,ph=260;
+  entryPanel.style.left=Math.min(Math.max(sx+18,10),W-pw-10)+'px';
+  entryPanel.style.top=Math.min(Math.max(sy-40,10),H-ph-10)+'px';
+  entryPanel.style.display='block'; entryPanel.classList.add('visible');
+  document.getElementById('entry-name').value='';
+  document.getElementById('entry-text').value='';
+  document.getElementById('entry-date').textContent=
+    new Date().toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'}).toUpperCase();
+  setTimeout(()=>document.getElementById('entry-name').focus(),50);
+}
+document.getElementById('cancel-entry').addEventListener('click',()=>{
+  entryPanel.classList.remove('visible'); entryPanel.style.display='none'; pendingClick=null;
+});
+document.getElementById('save-entry').addEventListener('click',placeStar);
+function placeStar(){
+  if(!pendingClick) return;
+  stars.push({
+    wx:pendingClick.wx, wy:pendingClick.wy,
+    r:Math.random()*1.3+1.8,
+    color:selectedColor,
+    name:document.getElementById('entry-name').value.trim()||'',
+    text:document.getElementById('entry-text').value.trim(),
+    jiggle:0, jiggleStart:0, hoverScale:1,
+    date:new Date().toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})
+  });
+  pendingClick=null;
+  entryPanel.classList.remove('visible'); entryPanel.style.display='none';
+  showToast('star placed');
+}
+
+// ─── VIEW PANELS ─────────────────────────────────────────────────────────────
+function openViewPanel(idx,mx,my){
+  const s=stars[idx];
+  document.getElementById('vp-name').textContent=s.name||'unnamed star';
+  document.getElementById('vp-date').textContent=s.date||'';
+  document.getElementById('vp-text').textContent=s.text||'(no memory written)';
+  const pw=300;
+  viewPanel.style.left=Math.min(Math.max(mx+18,10),W-pw-10)+'px';
+  viewPanel.style.top=Math.min(Math.max(my-40,10),H-220)+'px';
+  viewPanel.style.display='block'; viewPanel.classList.add('visible');
+  constViewPanel.classList.remove('visible'); constViewPanel.style.display='none';
+}
+document.getElementById('vp-close').addEventListener('click',()=>{ viewPanel.classList.remove('visible'); viewPanel.style.display='none'; });
+
+function openConstViewPanel(ci,mx,my){
+  const c=constellations[ci];
+  document.getElementById('cvp-name').textContent=c.name||'unnamed constellation';
+  document.getElementById('cvp-stars').textContent=`${c.starIds.length} stars · ${c.date||''}`;
+  document.getElementById('cvp-desc').textContent=c.desc||'';
+  const pw=300;
+  constViewPanel.style.left=Math.min(Math.max(mx+18,10),W-pw-10)+'px';
+  constViewPanel.style.top=Math.min(Math.max(my-40,10),H-220)+'px';
+  constViewPanel.style.display='block'; constViewPanel.classList.add('visible');
+  viewPanel.classList.remove('visible'); viewPanel.style.display='none';
+}
+document.getElementById('cvp-close').addEventListener('click',()=>{ constViewPanel.classList.remove('visible'); constViewPanel.style.display='none'; });
+
+// ─── CONSTELLATION PANEL ─────────────────────────────────────────────────────
+function openConstPanel(){
+  constPanel.style.left=Math.min(Math.max(W/2-140,10),W-290)+'px';
+  constPanel.style.top=Math.min(Math.max(H/2-120,10),H-260)+'px';
+  constPanel.style.display='block'; constPanel.classList.add('visible');
+  document.getElementById('const-name-input').value='';
+  document.getElementById('const-desc-input').value='';
+  setTimeout(()=>document.getElementById('const-name-input').focus(),50);
+}
+document.getElementById('cancel-const').addEventListener('click',()=>{ constPanel.classList.remove('visible'); constPanel.style.display='none'; pendingConst=null; });
+document.getElementById('save-const').addEventListener('click',saveConst);
+document.getElementById('const-name-input').addEventListener('keydown',e=>{ if(e.key==='Enter') document.getElementById('const-desc-input').focus(); });
+function saveConst(){
+  const name=document.getElementById('const-name-input').value.trim();
+  const desc=document.getElementById('const-desc-input').value.trim();
+  if(!pendingConst){ constPanel.classList.remove('visible'); constPanel.style.display='none'; return; }
+  constellations=constellations.filter(c=>!c.starIds.some(id=>pendingConst.starIds.includes(id)));
+  constellations.push({name,desc,starIds:[...pendingConst.starIds],date:new Date().toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})});
+  constPanel.classList.remove('visible'); constPanel.style.display='none'; pendingConst=null;
+  showToast(name?`"${name}" born`:'constellation saved');
+}
+
+// ─── CORE PANEL ───────────────────────────────────────────────────────────────
+function openCorePanel(){
+  const [sx,sy]=w2s(coreX,coreY);
+  const pw=260;
+  corePanel.style.left=Math.min(Math.max(sx+30,10),W-pw-10)+'px';
+  corePanel.style.top=Math.min(Math.max(sy-40,10),H-240)+'px';
+  corePanel.style.display='block'; corePanel.classList.add('visible');
+}
+document.getElementById('core-close').addEventListener('click',()=>{ corePanel.classList.remove('visible'); corePanel.style.display='none'; });
+
+// ─── HELPERS ─────────────────────────────────────────────────────────────────
+function closeAllPanels(){
+  [entryPanel,viewPanel,constViewPanel,constPanel,corePanel,deleteWarning].forEach(p=>{
+    p.classList.remove('visible'); p.style.display='none';
+  });
+  constControls.classList.remove('visible');
+}
+
+let toastTimer;
+function showToast(msg){
+  toastEl.textContent=msg; toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>toastEl.classList.remove('show'),2200);
+}
+</script>
+</body>
+</html>
